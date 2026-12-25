@@ -1,0 +1,64 @@
+[package]
+name = "format-converter"
+version = "3.0.0"
+description = "全能格式转换工具 · Tauri 版"
+authors = ["五年 (hhqwx001)"]
+edition = "2021"
+rust-version = "1.82"
+
+[lib]
+name = "format_converter_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+image = { version = "0.25", default-features = false, features = [
+    "png",
+    "jpeg",
+    "gif",
+    "webp",
+    "bmp",
+    "tiff",
+    "ico",
+    "rayon",
+] }
+resvg = "0.51"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+csv = "1.3"
+regex = "1"
+encoding_rs = "0.8"
+chardetng = "0.1"
+walkdir = "2"
+anyhow = "1"
+flate2 = "1"
+pdfium-render = { version = "0.9", features = [
+    "image_025",
+    "thread_safe",
+] }
+once_cell = "1"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
+
+# 开发态也必须让第三方编解码器（png/zune-jpeg/miniz_oxide 等）以 O3 运行，
+# 否则纯 Rust 图像编码在 opt-level=0 下比 Pillow(C) 慢 13~18 倍。
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
