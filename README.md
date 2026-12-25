@@ -6,9 +6,9 @@
 
 当前版本号：**3.0.0**
 
-> 📦 **下载**：[GitHub Releases](https://github.com/wunian-dev/format-converter-tauri/releases)
-> 提供 `全能格式转换工具_v3.0.0_安装版.exe`（NSIS 安装包）与 `全能格式转换工具_v3.0.0_便携版.zip`
-> （解压即用，内置 ffmpeg / pdfium 引擎）。
+> 📦 **下载**：[GitHub Releases v3.0.0](https://github.com/wunian-dev/format-converter-tauri/releases/tag/v3.0.0)
+> 提供 `FormatConverter-v3.0.0-setup.exe`（NSIS 安装包）、`FormatConverter-v3.0.0-portable.zip`
+> （便携版，解压即用，内置 ffmpeg / pdfium 引擎）与 `ffprobe.exe`（源码构建用）。
 
 ---
 
@@ -66,8 +66,8 @@
 
 ### 直接使用预编译版本（推荐普通用户）
 
-- 安装版：从 [Releases](https://github.com/wunian-dev/format-converter-tauri/releases) 下载 `..._安装版.exe`，按向导安装；
-- 便携版：下载 `..._便携版.zip`，整文件夹解压后双击 `全能格式转换工具.exe`。
+- 安装版：从 [Releases](https://github.com/wunian-dev/format-converter-tauri/releases/tag/v3.0.0) 下载 `FormatConverter-v3.0.0-setup.exe`，按向导安装；
+- 便携版：下载 `FormatConverter-v3.0.0-portable.zip`，整文件夹解压后双击 `全能格式转换工具.exe`。
   （便携版请勿只把 exe 单独拷出来，需保留同目录的 `bin/ffmpeg` 与 `resources/pdfium.dll`。）
 
 > 仓库源码不直接存放超过 GitHub 单文件 100MB 限制的二进制：
