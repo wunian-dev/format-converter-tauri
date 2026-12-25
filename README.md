@@ -10,6 +10,14 @@
 > 提供 `FormatConverter-v3.0.0-setup.exe`（NSIS 安装包）、`FormatConverter-v3.0.0-portable.zip`
 > （便携版，解压即用，内置 ffmpeg / pdfium 引擎）与 `ffprobe.exe`（源码构建用）。
 
+## 界面预览
+
+| 转换工作台 | 转换进行中 |
+| --- | --- |
+| ![转换工作台](docs/screenshots/01-workbench.png) | ![转换进行中](docs/screenshots/02-converting.png) |
+| **转换完成** | **按目标大小压缩** |
+| ![转换完成](docs/screenshots/03-result.png) | ![按目标大小压缩](docs/screenshots/04-compress.png) |
+
 ---
 
 ## 当前状态
@@ -18,7 +26,7 @@
 | --- | --- | --- |
 | 前端界面 | ✅ 已完成 | 转换工作台 / 使用说明 / 关于弹窗 / 空态 / 队列 / 进度 / 结果 / 压缩全部页面 |
 | 前端构建 | ✅ 通过 | `npm run build`（tsc + vite）无错误 |
-| 视觉走查 | ✅ 已截图 | 1200×830 实机比例逐页检查，见 `docs/预览-*.png` |
+| 界面预览 | ✅ 实机截图 | 1200×830 实机窗口 4 张，见 `docs/screenshots/` |
 | Rust 内核代码 | ✅ 已编译 | 11 个模块 + `engine/mod.rs` 统一分派，`cargo check` 无警告 |
 | 命令层接线 | ✅ 已完成 | `job.rs`（线程 / 取消 / 事件）+ `commands.rs`（10 个命令）+ `lib.rs` 注册 |
 | 单元与回归测试 | ✅ 通过 | 常规单测 11/11；非 Office 全矩阵 479/479；LibreOffice Office 全矩阵 91/91（4 线程并发实测） |
@@ -54,7 +62,7 @@
 │  ├─ bin/ffmpeg/           ffmpeg.exe / ffprobe.exe（硬链接，勿删旧项目）
 │  ├─ resources/pdfium.dll  PDF 渲染引擎
 │  └─ tauri.conf.json       窗口、打包资源、CSP
-├─ docs/                    审查报告、使用说明、预览图
+├─ docs/                    审查报告、使用说明、screenshots/ 实机截图
 ├─ scripts/make_portable.py  组装便携版 zip 并归集安装版到「发布包/」
 ├─ 一键启动.bat              开发模式启动
 └─ 一键打包.bat              一键生成安装版 + 便携版（输出至「发布包/」）
