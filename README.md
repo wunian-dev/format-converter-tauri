@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/github/license/wunian-dev/format-converter-tauri?style=flat-square&color=7c6bd9)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-7c6bd9?style=flat-square)](#直接使用预编译版本推荐普通用户)
 
-<p align="center"><img src="app-icon.png" width="96" alt="全能格式转换工具" /></p>
+<p align="center"><img src=".github/splash.png" alt="全能格式转换工具" /></p>
 
 旧版「全能格式转换工具 v2.0」（PySide6，V2.2.5，作者：五年 / hhqwx001）的全面重构项目：
 前端升级为 React + Tailwind 组件，后端由 Python 迁移到 Rust，通过 Tauri Commands 暴露本地能力。
@@ -159,6 +159,36 @@ cargo test office_libreoffice_matrix -- --ignored --nocapture  # Office 全矩�
 5. 国产 WPS 私有格式（.wps/.wpt/.et/.ett/.dps/.dpt）与 .wpd 不在支持输入列表内。
 
 ---
+
+
+## 常见问题（FAQ）
+
+**Q：文件会上传到服务器吗？**
+
+A：不会。所有转换与压缩均在本机完成，无账号、不联网、不上传任何用户文件。
+
+**Q：为什么部分 Office 格式提示需要 LibreOffice？**
+
+A：docx / xlsx / xlsm / csv / tsv / PDF 等常用方向为原生实现；doc / xls / ppt / odt / ods / odp / rtf 互转依赖本机安装的 LibreOffice，安装后程序会自动检测并启用。
+
+**Q：中文账单 CSV 转 Excel 失败或乱码怎么办？**
+
+A：v3.0.1 起统一自动识别 UTF-8 / UTF-16 / GBK / GB18030 等编码，支付宝与银行导出的中文账单 CSV 可直接转换为 XLSX。
+
+**Q：便携版可以只复制主程序 exe 吗？**
+
+A：不可以。请解压整个文件夹，保留同目录的 bin/ffmpeg 与 resources/pdfium.dll，否则音视频与 PDF 功能不可用。
+
+**Q：为什么不支持 HEIC 与 WPS 私有格式？**
+
+A：随包 ffmpeg 不含 HEIF 封装器，WPS 私有二进制格式（.wps/.et/.dps 等）缺乏可靠开源解码器，因此不作为支持输入展示，避免产生「改扩展名」的假成功。
+
+## 路线图
+
+- 持续扩充实测格式矩阵与中文编码兼容覆盖
+- 批量任务预设与转换历史记录
+- 评估可选 OCR 支持（扫描件 PDF → 可编辑文本）
+- 评估 macOS / Linux 跨平台构建
 
 ## 许可证
 
