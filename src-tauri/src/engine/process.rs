@@ -51,22 +51,33 @@ where
     let stderr = child.stderr.take();
     let stdout_handle = stdout.map(|out| {
         std::thread::spawn(move || {
-            let mut buf = String::new();
+            let mut buf = Vec::new();
             let mut reader = BufReader::new(out);
-            let _ = reader.read_to_string(&mut buf);
-            buf
+            let _ = reader.read_to_end(&mut buf);
+            String::from_utf8_lossy(&buf).into_owned()
         })
     });
 
     let mut tail: VecDeque<String> = VecDeque::with_capacity(16);
     let mut cancelled = false;
     if let Some(err) = stderr {
-        for line in BufReader::new(err).lines().map_while(Result::ok) {
+        // 按字节读行再 lossy 解码：ffmpeg 输出含 GBK 中文路径时不会提前终止 stderr 读取
+        let mut reader = BufReader::new(err);
+        let mut raw_line = Vec::new();
+        loop {
+            raw_line.clear();
+            match reader.read_until(b'\n', &mut raw_line) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
             if cancel.load(Ordering::Relaxed) {
                 let _ = child.kill();
                 cancelled = true;
                 break;
             }
+            let line = String::from_utf8_lossy(&raw_line)
+                .trim_end_matches(['\r', '\n'])
+                .to_string();
             on_line(&line);
             tail.push_back(line);
             if tail.len() > 12 {
@@ -110,18 +121,18 @@ pub fn run_capture(program: &Path, args: &[String], timeout_secs: u64) -> Result
     let mut stderr = child.stderr.take();
     // 输出量很小，直接在后台线程里读，避免管道写满导致子进程阻塞
     let out_handle = std::thread::spawn(move || {
-        let mut buf = String::new();
+        let mut buf = Vec::new();
         if let Some(mut s) = stdout.take() {
-            let _ = s.read_to_string(&mut buf);
+            let _ = s.read_to_end(&mut buf);
         }
-        buf
+        String::from_utf8_lossy(&buf).into_owned()
     });
     let err_handle = std::thread::spawn(move || {
-        let mut buf = String::new();
+        let mut buf = Vec::new();
         if let Some(mut s) = stderr.take() {
-            let _ = s.read_to_string(&mut buf);
+            let _ = s.read_to_end(&mut buf);
         }
-        buf
+        String::from_utf8_lossy(&buf).into_owned()
     });
 
     let deadline = Instant::now() + Duration::from_secs(timeout_secs);

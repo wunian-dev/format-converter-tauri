@@ -144,7 +144,8 @@ fn native_convert(
         }
         ("csv" | "tsv", "xlsx") => {
             progress(40, "正在读取表格数据...");
-            let text = std::fs::read_to_string(input).map_err(|e| format!("读取表格失败：{e}"))?;
+            // 支付宝/银行导出的中文 CSV 多为 GBK/GB18030，统一走编码探测解码
+            let text = text_conv::read_text(input)?;
             let delimiter = if ext == "tsv" { b'\t' } else { b',' };
             let mut reader = csv::ReaderBuilder::new()
                 .has_headers(false)
@@ -193,6 +194,28 @@ fn run_libreoffice(
         std::thread::current().name().unwrap_or("worker")
     ));
     std::fs::create_dir_all(&temp_dir).map_err(|e| format!("创建临时目录失败：{e}"))?;
+    // LibreOffice 读 CSV/TSV 时依赖系统 locale 猜测编码，中文账单（GBK/GB18030）易乱码；
+    // 先用统一编码探测器转写成带 UTF-8 BOM 的同名暂存文件再交给 LO。
+    let input_ext = formats::extension(input);
+    let lo_input = if matches!(input_ext.as_str(), "csv" | "tsv") {
+        let text = match text_conv::read_text(input) {
+            Ok(text) => text,
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&temp_dir);
+                return Err(e);
+            }
+        };
+        let staged = temp_dir.join(format!("{}.{}", formats::stem(input), input_ext));
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend_from_slice(text.as_bytes());
+        if let Err(e) = std::fs::write(&staged, bytes).map_err(|e| format!("准备表格输入失败：{e}")) {
+            let _ = std::fs::remove_dir_all(&temp_dir);
+            return Err(e);
+        }
+        staged.to_string_lossy().to_string()
+    } else {
+        input.to_string()
+    };
     let profile = temp_dir.join("profile");
     let profile_uri = format!(
         "file:///{}",
@@ -218,7 +241,7 @@ fn run_libreoffice(
             convert_to.clone(),
             "--outdir".to_string(),
             temp_dir.to_string_lossy().to_string(),
-            input.to_string(),
+            lo_input.clone(),
         ];
         match run_capture(soffice, &args, 180) {
             Ok((_, log)) => last_log = log,

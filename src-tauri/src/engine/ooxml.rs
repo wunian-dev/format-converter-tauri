@@ -157,11 +157,12 @@ fn read_zip_entry(path: &Path, name: &str) -> Result<String, String> {
     let mut entry = archive
         .by_name(name)
         .map_err(|_| format!("包内缺少 {name}"))?;
-    let mut buffer = String::new();
+    let mut buffer = Vec::new();
     entry
-        .read_to_string(&mut buffer)
+        .read_to_end(&mut buffer)
         .map_err(|e| format!("读取 {name} 失败：{e}"))?;
-    Ok(buffer)
+    // 少数旧版 Office 导出的 XML 声明了非 UTF-8 编码，统一走编码探测
+    Ok(super::text_conv::decode_bytes(&buffer))
 }
 
 /// docx → 纯文本行

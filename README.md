@@ -1,13 +1,20 @@
 # 全能格式转换工具 · Tauri 重构版
 
+[![Release](https://img.shields.io/github/v/release/wunian-dev/format-converter-tauri?style=flat-square&color=7c6bd9)](https://github.com/wunian-dev/format-converter-tauri/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/wunian-dev/format-converter-tauri/total?style=flat-square&color=7c6bd9)](https://github.com/wunian-dev/format-converter-tauri/releases)
+[![License](https://img.shields.io/github/license/wunian-dev/format-converter-tauri?style=flat-square&color=7c6bd9)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-7c6bd9?style=flat-square)](#直接使用预编译版本推荐普通用户)
+
+<p align="center"><img src="app-icon.png" width="96" alt="全能格式转换工具" /></p>
+
 旧版「全能格式转换工具 v2.0」（PySide6，V2.2.5，作者：五年 / hhqwx001）的全面重构项目：
 前端升级为 React + Tailwind 组件，后端由 Python 迁移到 Rust，通过 Tauri Commands 暴露本地能力。
 支持图片、音视频、PDF、Office 文档、文本与表格的格式转换与按目标大小压缩，约 60+ 格式，纯本地处理、文件不上传。
 
-当前版本号：**3.0.0**
+当前版本号：**3.0.1**
 
-> 📦 **下载**：[GitHub Releases v3.0.0](https://github.com/wunian-dev/format-converter-tauri/releases/tag/v3.0.0)
-> 提供 `FormatConverter-v3.0.0-setup.exe`（NSIS 安装包）、`FormatConverter-v3.0.0-portable.zip`
+> 📦 **下载**：[GitHub Releases v3.0.1](https://github.com/wunian-dev/format-converter-tauri/releases/tag/v3.0.1)
+> 提供 `FormatConverter-v3.0.1-setup.exe`（NSIS 安装包）、`FormatConverter-v3.0.1-portable.zip`
 > （便携版，解压即用，内置 ffmpeg / pdfium 引擎）与 `ffprobe.exe`（源码构建用）。
 
 ## 界面预览
@@ -29,7 +36,7 @@
 | 界面预览 | ✅ 实机截图 | 1200×830 实机窗口 4 张，见 `docs/screenshots/` |
 | Rust 内核代码 | ✅ 已编译 | 11 个模块 + `engine/mod.rs` 统一分派，`cargo check` 无警告 |
 | 命令层接线 | ✅ 已完成 | `job.rs`（线程 / 取消 / 事件）+ `commands.rs`（10 个命令）+ `lib.rs` 注册 |
-| 单元与回归测试 | ✅ 通过 | 常规单测 11/11；非 Office 全矩阵 479/479；LibreOffice Office 全矩阵 91/91（4 线程并发实测） |
+| 单元与回归测试 | ✅ 通过 | 常规单测 13/13；非 Office 全矩阵 479/479；LibreOffice Office 全矩阵 107/107（4 线程并发实测，含 GB18030 中文账单 CSV） |
 | 实机启动 | ✅ 冒烟通过 | debug 二进制可启动，命令注册正常，无 panic |
 | 打包 | ✅ 双产物 | `一键打包.bat` 同时生成 NSIS 安装版与便携版 zip，统一归集到 `发布包/` 并发布到 Releases |
 
@@ -74,8 +81,8 @@
 
 ### 直接使用预编译版本（推荐普通用户）
 
-- 安装版：从 [Releases](https://github.com/wunian-dev/format-converter-tauri/releases/tag/v3.0.0) 下载 `FormatConverter-v3.0.0-setup.exe`，按向导安装；
-- 便携版：下载 `FormatConverter-v3.0.0-portable.zip`，整文件夹解压后双击 `全能格式转换工具.exe`。
+- 安装版：从 [Releases](https://github.com/wunian-dev/format-converter-tauri/releases/tag/v3.0.1) 下载 `FormatConverter-v3.0.1-setup.exe`，按向导安装；
+- 便携版：下载 `FormatConverter-v3.0.1-portable.zip`，整文件夹解压后双击 `全能格式转换工具.exe`。
   （便携版请勿只把 exe 单独拷出来，需保留同目录的 `bin/ffmpeg` 与 `resources/pdfium.dll`。）
 
 > 仓库源码不直接存放超过 GitHub 单文件 100MB 限制的二进制：
@@ -150,3 +157,10 @@ cargo test office_libreoffice_matrix -- --ignored --nocapture  # Office 全矩�
 3. 动图 GIF 按目标大小压缩：目标为 WebP 时保留帧动画；目标为 JPG/PNG/AVIF 时输出首帧静态图。
 4. HEIC / HEIF（iPhone 照片）暂未内置解码器，不作为支持输入展示；纯图片型扫描 PDF 无文字层，转 docx/xlsx 会明确提示「可能是扫描件」（未内置 OCR）。
 5. 国产 WPS 私有格式（.wps/.wpt/.et/.ett/.dps/.dpt）与 .wpd 不在支持输入列表内。
+
+---
+
+## 许可证
+
+[GPL-3.0](LICENSE)。可自由使用、修改、分发；基于本项目的衍生作品必须以同样的
+GPL-3.0 协议开源。

@@ -15,10 +15,10 @@ RELEASE_DIR = ROOT / "src-tauri" / "target" / "release"
 OUT_DIR = ROOT / "发布包"
 
 PORTABLE_DIR_NAME = "全能格式转换工具"
-PORTABLE_ZIP_NAME = f"{PORTABLE_DIR_NAME}_v3.0.0_便携版.zip"
+PORTABLE_ZIP_NAME = f"{PORTABLE_DIR_NAME}_v3.0.1_便携版.zip"
 README_NAME = "使用说明.txt"
 
-README_TEXT = """全能格式转换工具 v3.0.0（便携版）
+README_TEXT = """全能格式转换工具 v3.0.1（便携版）
 =====================================
 
 【使用方法】
@@ -103,7 +103,7 @@ def main() -> int:
 
     if installers:
         installer_src = installers[0]
-        installer_dst = OUT_DIR / f"{PORTABLE_DIR_NAME}_v3.0.0_安装版.exe"
+        installer_dst = OUT_DIR / f"{PORTABLE_DIR_NAME}_v3.0.1_安装版.exe"
         shutil.copy2(installer_src, installer_dst)
         print(f"[安装版] 已归集：{installer_dst}（{installer_dst.stat().st_size / (1024 * 1024):.1f} MB）")
     else:

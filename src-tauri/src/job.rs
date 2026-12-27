@@ -32,21 +32,18 @@ impl JobRegistry {
 
     fn insert(&self, id: &str) -> Arc<AtomicBool> {
         let flag = Arc::new(AtomicBool::new(false));
-        self.active
-            .lock()
-            .unwrap()
-            .insert(id.to_string(), flag.clone());
+        lock_shared(&self.active).insert(id.to_string(), flag.clone());
         flag
     }
 
     pub fn cancel(&self, id: &str) {
-        if let Some(flag) = self.active.lock().unwrap().get(id) {
+        if let Some(flag) = lock_shared(&self.active).get(id) {
             flag.store(true, Ordering::Relaxed);
         }
     }
 
     fn remove(&self, id: &str) {
-        self.active.lock().unwrap().remove(id);
+        lock_shared(&self.active).remove(id);
     }
 }
 

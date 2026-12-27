@@ -37,6 +37,7 @@ export function useConverter() {
   const [env, setEnv] = useState<EnvStatus | null>(null);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [loadingPaths, setLoadingPaths] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [progress, setProgress] = useState<ProgressPayload | null>(null);
   const [result, setResult] = useState<FinishedPayload | null>(null);
@@ -44,6 +45,10 @@ export function useConverter() {
 
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
   const hydratedRef = useRef(false);
+  // 快速失败的任务可能在 start_job 的 invoke 返回之前就发出 job:finished，
+  // 用已结束集合拦截迟到的 setJobId，避免按钮永久卡在「正在处理…」
+  const finishedIdsRef = useRef<Set<string>>(new Set());
+  const listenersReadyRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     let alive = true;
@@ -82,14 +87,20 @@ export function useConverter() {
 
   useEffect(() => {
     const disposers: Array<() => void> = [];
-    onJobProgress((payload) => {
+    const progressReady = onJobProgress((payload) => {
       setProgress(payload);
     }).then((un) => disposers.push(un));
-    onJobFinished((payload) => {
+    const finishedReady = onJobFinished((payload) => {
+      const finished = finishedIdsRef.current;
+      finished.add(payload.jobId);
+      if (finished.size > 32) {
+        finished.delete(finished.values().next().value as string);
+      }
       setResult(payload);
       setProgress(null);
       setJobId(null);
     }).then((un) => disposers.push(un));
+    listenersReadyRef.current = Promise.all([progressReady, finishedReady]).then(() => undefined);
     return () => {
       disposers.forEach((dispose) => dispose());
     };
@@ -186,11 +197,12 @@ export function useConverter() {
   }, [format, outputDir, mode, targetValue, targetUnit, entries]);
 
   const start = useCallback(async () => {
-    if (!entries.length || !format) return;
+    if (!entries.length || !format || starting || jobId) return;
     if (mode === "compress" && targetBytes <= 0) {
       setError("请输入大于 0 的目标大小");
       return;
     }
+    setStarting(true);
     setError(null);
     setResult(null);
     setProgress({
@@ -203,6 +215,8 @@ export function useConverter() {
       message: "准备中...",
     });
     try {
+      // 保证事件监听先于任务启动，避免极快失败的任务丢失 job:finished
+      await listenersReadyRef.current;
       const id = await api.startJob({
         files: entries.map((entry) => entry.path),
         outputDir,
@@ -210,12 +224,16 @@ export function useConverter() {
         mode,
         targetBytes: mode === "compress" ? targetBytes : 0,
       });
-      setJobId(id);
+      if (!finishedIdsRef.current.has(id)) {
+        setJobId(id);
+      }
     } catch (cause) {
       setProgress(null);
       setError(String(cause));
+    } finally {
+      setStarting(false);
     }
-  }, [entries, format, mode, targetBytes, outputDir]);
+  }, [entries, format, mode, targetBytes, outputDir, starting, jobId]);
 
   const cancel = useCallback(async () => {
     if (!jobId) return;
@@ -252,7 +270,7 @@ export function useConverter() {
     formats,
     targetBytes,
     totalSize,
-    running: Boolean(jobId),
+    running: starting || Boolean(jobId),
     setMode,
     setFormat,
     setTargetValue,

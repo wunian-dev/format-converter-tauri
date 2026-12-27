@@ -31,17 +31,120 @@ fn alias(ext: &str) -> &str {
     }
 }
 
-fn read_text(input: &str) -> Result<String, String> {
+/// 读取任意常见编码的文本文件（UTF-8 / BOM / UTF-16 / GBK / GB18030 / chardetng 可识别编码）
+pub fn read_text(input: &str) -> Result<String, String> {
     let raw = std::fs::read(input).map_err(|e| format!("读取文件失败：{e}"))?;
+    Ok(decode_bytes(&raw))
+}
+
+/// 通用字节解码：BOM > 严格 UTF-8 > UTF-16 无 BOM 特征 > chardetng，
+/// 并在检测器误判成单字节拉丁编码时按 GB18030 兜底（中文账单类 CSV 常见）
+pub fn decode_bytes(raw: &[u8]) -> String {
     if raw.is_empty() {
-        return Ok(String::new());
+        return String::new();
     }
-    let mut detector = chardetng::EncodingDetector::new();
-    detector.feed(&raw, true);
-    let encoding = detector.guess(None, true);
-    let (decoded, _, _) = encoding.decode(&raw);
-    let text = decoded.replace("\r\n", "\n").replace('\r', "\n");
-    Ok(text.trim_start_matches('\u{feff}').to_string())
+    let text = if let Some(rest) = raw.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
+        String::from_utf8_lossy(rest).into_owned()
+    } else if let Some(rest) = raw.strip_prefix(&[0xFF, 0xFE]) {
+        decode_utf16(rest, true)
+    } else if let Some(rest) = raw.strip_prefix(&[0xFE, 0xFF]) {
+        decode_utf16(rest, false)
+    } else if let Ok(s) = std::str::from_utf8(raw) {
+        s.to_string()
+    } else if let Some(le) = detect_utf16_endian(raw) {
+        decode_utf16(raw, le)
+    } else {
+        let mut detector = chardetng::EncodingDetector::new();
+        detector.feed(raw, true);
+        let encoding = detector.guess(None, true);
+        let single_byte = matches!(
+            encoding.name().to_ascii_lowercase().as_str(),
+            "windows-1250"
+                | "windows-1251"
+                | "windows-1252"
+                | "windows-1253"
+                | "windows-1254"
+                | "windows-1255"
+                | "windows-1256"
+                | "windows-1257"
+                | "windows-1258"
+                | "iso-8859-1"
+                | "iso-8859-2"
+                | "iso-8859-3"
+                | "iso-8859-4"
+                | "iso-8859-5"
+                | "iso-8859-6"
+                | "iso-8859-7"
+                | "iso-8859-8"
+                | "iso-8859-9"
+                | "iso-8859-10"
+                | "iso-8859-13"
+                | "iso-8859-14"
+                | "iso-8859-15"
+                | "iso-8859-16"
+                | "ibm866"
+                | "macintosh"
+                | "x-mac-cyrillic"
+                | "koi8-r"
+                | "koi8-u"
+        );
+        if single_byte && has_gb_multibyte(raw) {
+            let (decoded, _, _) = encoding_rs::GB18030.decode(raw);
+            decoded.into_owned()
+        } else {
+            let (decoded, _, _) = encoding.decode(raw);
+            decoded.into_owned()
+        }
+    };
+    text.replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .trim_start_matches('\u{feff}')
+        .to_string()
+}
+
+fn decode_utf16(raw: &[u8], little_endian: bool) -> String {
+    let units: Vec<u16> = raw
+        .chunks_exact(2)
+        .map(|chunk| {
+            if little_endian {
+                u16::from_le_bytes([chunk[0], chunk[1]])
+            } else {
+                u16::from_be_bytes([chunk[0], chunk[1]])
+            }
+        })
+        .collect();
+    String::from_utf16_lossy(&units)
+}
+
+fn detect_utf16_endian(raw: &[u8]) -> Option<bool> {
+    if raw.len() < 4 {
+        return None;
+    }
+    let half = raw.len() / 2;
+    let even_zero = raw.iter().step_by(2).filter(|&&b| b == 0).count();
+    let odd_zero = raw.iter().skip(1).step_by(2).filter(|&&b| b == 0).count();
+    if even_zero >= 2 && even_zero * 10 >= half * 8 && odd_zero * 5 <= half {
+        Some(true)
+    } else if odd_zero >= 2 && odd_zero * 10 >= half * 8 && even_zero * 5 <= half {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn has_gb_multibyte(raw: &[u8]) -> bool {
+    let mut count = 0usize;
+    let mut i = 0;
+    while i + 1 < raw.len() {
+        let b = raw[i];
+        if (0x81..=0xFE).contains(&b) && (0x40..=0xFE).contains(&raw[i + 1]) && raw[i + 1] != 0x7F {
+            count += 1;
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    count >= 2
 }
 
 fn escape_html(text: &str) -> String {
@@ -497,5 +600,59 @@ mod tests {
         let out = json_to_csv(r#"[{"a":1,"b":"x"},{"a":2,"b":"y"}]"#).unwrap();
         assert!(out.starts_with("a,b"));
         assert!(out.contains("1,x"));
+    }
+
+    #[test]
+    fn decode_non_utf8_encodings() {
+        let (gbk, _, _) = encoding_rs::GB18030.encode("姓名,金额\r\n张三,12.50\r\n李四,88.00");
+        let decoded = decode_bytes(&gbk);
+        assert!(decoded.contains("张三"), "GB18030 解码失败：{decoded}");
+        assert!(decoded.contains("李四"));
+        assert!(!decoded.contains('\r'));
+
+        let mut bom = vec![0xEF, 0xBB, 0xBF];
+        bom.extend_from_slice("姓名,金额".as_bytes());
+        assert_eq!(decode_bytes(&bom), "姓名,金额");
+
+        let mut utf16le = vec![0xFF, 0xFE];
+        for unit in "姓名,金额".encode_utf16() {
+            utf16le.extend_from_slice(&unit.to_le_bytes());
+        }
+        assert_eq!(decode_bytes(&utf16le), "姓名,金额");
+    }
+
+    #[test]
+    fn gbk_csv_to_xlsx() {
+        let dir = std::env::temp_dir().join(format!("fc_gbk_csv_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = dir.join("支付宝账单.csv");
+        let (bytes, _, _) = encoding_rs::GB18030.encode(
+            "------------------------------------------------------------------------------------\n导出信息：\n姓名：黄海强\n支付宝账户：13800138000\n------------------------------------------------------------------------------------\n交易时间,交易分类,交易对方,金额\n2026-11-01 12:00:00,餐饮美食,某商户,-12.50\n",
+        );
+        std::fs::write(&input, &bytes).unwrap();
+        let output = dir.join("支付宝账单.xlsx");
+        let bins = crate::engine::binaries::Binaries::detect(None);
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        let mut noop = |_p: u32, _m: &str| {};
+        crate::engine::convert_one(
+            input.to_str().unwrap(),
+            &output,
+            "xlsx",
+            &bins,
+            &cancel,
+            &mut noop,
+        )
+        .expect("GBK CSV → XLSX 应当成功");
+        let rows = crate::engine::ooxml::read_xlsx_rows(&output).expect("生成的 xlsx 应可回读");
+        let joined = rows
+            .iter()
+            .map(|row| row.join(","))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(joined.contains("黄海强"), "中文姓名丢失：{joined}");
+        assert!(joined.contains("餐饮美食"), "中文表头/内容丢失：{joined}");
+        assert!(joined.contains("-12.50"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -101,6 +101,18 @@ fn office_libreoffice_matrix() {
     std::fs::write(&tsv, "name\tage\n张三\t30").unwrap();
     samples.push(tsv.to_string_lossy().to_string());
 
+    // GB18030/GBK 中文账单样本（支付宝、银行导出常见编码）
+    let (gbk_csv_bytes, _, _) = encoding_rs::GB18030.encode(
+        "------------------------------------------------------------------------------------\n导出信息：\n姓名：黄海强\n------------------------------------------------------------------------------------\n交易时间,交易分类,交易对方,金额\n2026-11-01 12:00:00,餐饮美食,某商户,-12.50\n",
+    );
+    let gbk_csv = samples_dir.join("gbk_bill.csv");
+    std::fs::write(&gbk_csv, &gbk_csv_bytes).unwrap();
+    samples.push(gbk_csv.to_string_lossy().to_string());
+    let (gbk_tsv_bytes, _, _) = encoding_rs::GB18030.encode("姓名\t金额\n张三\t88.00");
+    let gbk_tsv = samples_dir.join("gbk_bill.tsv");
+    std::fs::write(&gbk_tsv, &gbk_tsv_bytes).unwrap();
+    samples.push(gbk_tsv.to_string_lossy().to_string());
+
     println!("== Office 输入样本 {} 个: {:?} ==", samples.len(), samples.iter().map(|s| formats::file_name(s)).collect::<Vec<_>>());
 
     struct Case {
@@ -235,8 +247,14 @@ fn verify_office_artifact(out: &std::path::Path, target: &str, input: &str) -> (
             if text.trim().is_empty() {
                 return (false, "文本产物全空".into());
             }
-            // 中文样本导出的文本应当保留可读内容（PDF/RTF/二进制Office转出验证非乱码长度）
-            let _ = input;
+            // GBK/GB18030 样本的文本产物必须保留中文，而不是 latin1 乱码
+            if formats::file_name(input).starts_with("gbk_bill")
+                && !text.contains("黄海强")
+                && !text.contains("餐饮美食")
+                && !text.contains("张三")
+            {
+                return (false, format!("中文内容丢失或乱码：{}", text.chars().take(80).collect::<String>()));
+            }
             (true, format!("文本 {} 字符", text.chars().count()))
         }
         other => {

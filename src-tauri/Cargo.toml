@@ -1,8 +1,9 @@
 [package]
 name = "format-converter"
-version = "3.0.0"
+version = "3.0.1"
 description = "全能格式转换工具 · Tauri 版"
 authors = ["五年 (hhqwx001)"]
+license = "GPL-3.0"
 edition = "2021"
 rust-version = "1.82"
 
